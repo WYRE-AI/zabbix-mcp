@@ -1,0 +1,72 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.WYRE-AI/zabbix-mcp",
+  "title": "Zabbix",
+  "description": "Read-only MCP server for the Zabbix JSON-RPC API: hosts, host groups, problems, events, triggers, maintenance, alerts, proxies, services and SLAs.",
+  "repository": {
+    "url": "https://github.com/WYRE-AI/zabbix-mcp",
+    "source": "github"
+  },
+  "version": "0.0.0",
+  "websiteUrl": "https://github.com/WYRE-AI/zabbix-mcp",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/wyre-ai/zabbix-mcp:0.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "ZABBIX_BASE_URL",
+          "description": "Zabbix frontend URL that serves /api_jsonrpc.php, e.g. https://zabbix.<your-domain>/zabbix (https only).",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "ZABBIX_API_TOKEN",
+          "description": "Zabbix API token (Users > API tokens) for a dedicated read-only user restricted to the customer's host groups. Never a Super admin token.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "ZABBIX_ENABLE_SENSITIVE_TOOLS",
+          "description": "Set to 1 to also list item.get, history.get and hostinterface.get (raw metric values and interface details). Off by default.",
+          "isRequired": false,
+          "default": "",
+          "format": "string"
+        },
+        {
+          "name": "ZABBIX_TOOL_TIERS",
+          "description": "Comma-separated tool tiers. Every tool is read-only, so the only valid value is read (the default). The X-Conduit-Tool-Tiers request header can only narrow this set.",
+          "isRequired": false,
+          "default": "read",
+          "format": "string"
+        },
+        {
+          "name": "MCP_TRANSPORT",
+          "description": "Set to 'stdio' for local CLI use; the image defaults to 'http' for gateway hosting.",
+          "isRequired": false,
+          "default": "stdio",
+          "format": "string"
+        },
+        {
+          "name": "AUTH_MODE",
+          "description": "Credential source: 'env' reads ZABBIX_BASE_URL and ZABBIX_API_TOKEN locally; 'gateway' expects the X-Zabbix-Base-Url and X-Zabbix-Api-Token headers from the WYRE MCP Gateway and never reads env.",
+          "isRequired": false,
+          "default": "env",
+          "format": "string"
+        },
+        {
+          "name": "LOG_LEVEL",
+          "description": "Log verbosity: debug, info, warn, error",
+          "isRequired": false,
+          "default": "info",
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}
