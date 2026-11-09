@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetVersionCache, resolveCredentials } from '../client.js';
 import { isGatewayMode, resetGatewayLock } from '../config.js';
@@ -153,6 +153,32 @@ describe('HTTP transport', () => {
     expect((await post(port, listTools, gatewayHeaders)).status).toBe(401);
     expect((await post(port, listTools, { ...gatewayHeaders, 'x-gateway-s2s': mint('wrong-secret-wrong-secret-wrong-secret') })).status).toBe(401);
     expect((await post(port, listTools, { ...gatewayHeaders, 'x-gateway-s2s': mint(FAKE_S2S_SECRET, Math.floor(Date.now() / 1000) - 3600) })).status).toBe(401);
+  });
+
+  it('answers 400 to a malformed request target instead of rejecting unhandled', async () => {
+    const port = await listen();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      // fetch normalizes the target, so write the raw request line.
+      const statusLine = await new Promise<string>((resolve, reject) => {
+        const socket = connect(port, '127.0.0.1', () => socket.write('GET //h:99999/ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n'));
+        let data = '';
+        socket.setTimeout(2000, () => {
+          socket.destroy();
+          reject(new Error('no response within 2s'));
+        });
+        socket.on('data', (chunk) => (data += chunk.toString()));
+        socket.on('end', () => resolve(data.split('\r\n')[0]));
+        socket.on('error', reject);
+      });
+      expect(statusLine).toBe('HTTP/1.1 400 Bad Request');
+      await new Promise((r) => setImmediate(r));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 
   it('enforces MCP_ALLOWED_HOSTS', async () => {
