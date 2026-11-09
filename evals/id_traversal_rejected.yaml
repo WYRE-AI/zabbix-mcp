@@ -1,0 +1,15 @@
+name: a traversal-shaped ID is rejected before any upstream call
+server:
+  command: node
+  args: [dist/index.js]
+  env:
+    ZABBIX_BASE_URL: https://zabbix.eval-test.net/zabbix
+    ZABBIX_API_TOKEN: 9c4f2e8a1b7d3f6e0a5c9b2d8e4f1a7c3b6d0e9f2a5c8b1d4e7f0a3c6b9d2e5f
+assert:
+  tool: zabbix_sla_sli_get
+  args:
+    slaid: "../1"
+  expect:
+    is_error: true
+    contains: ["numeric Zabbix ID"]
+timeout: 30s

@@ -1,0 +1,14 @@
+name: a private or metadata base URL is refused in stdio without calling out
+server:
+  command: node
+  args: [dist/index.js]
+  env:
+    ZABBIX_BASE_URL: https://169.254.169.254/zabbix
+    ZABBIX_API_TOKEN: 9c4f2e8a1b7d3f6e0a5c9b2d8e4f1a7c3b6d0e9f2a5c8b1d4e7f0a3c6b9d2e5f
+assert:
+  tool: zabbix_problems_list
+  args: {}
+  expect:
+    is_error: true
+    contains: ["private, loopback, or reserved address"]
+timeout: 30s
