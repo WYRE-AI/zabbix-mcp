@@ -21,6 +21,12 @@ Released versions are appended by semantic-release from Conventional Commits.
 - Vendor errors become tool errors that keep the JSON-RPC code, message, data, and request id. They include hints for expired or invalid tokens, host-group permission gaps, and wrong base URLs.
 - The auth style follows the frontend version from `apiinfo.version`, cached per frontend: `Authorization: Bearer` on 6.4+, the body `auth` property on 6.0 and 6.2.
 
+### Fixed
+
+- JWT redaction now runs in linear time. The old regex was quadratic on runs such as `-eyJ-eyJ...`: 200k characters took 11 s, and 4M characters now take about 11 ms. JWTs glued to other text, or back to back, are now fully redacted.
+- `truncate()` no longer splits a surrogate pair at the cut.
+- The HTTP transport answers 400 when the request target cannot be parsed (for example `//h:99999/`). Before this fix, the URL error became an unhandled promise rejection and the request got no response.
+
 ### Security
 
 - Only allowlisted read methods can be sent. There is no generic JSON-RPC passthrough, so `script.execute` and other write methods are unreachable.

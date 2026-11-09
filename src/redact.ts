@@ -55,11 +55,74 @@ export function redactValue(value: unknown, depth = 0): unknown {
   return value;
 }
 
-const TEXT_PATTERNS: RegExp[] = [
-  /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi,
-  /"auth"\s*:\s*"[^"]*"/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-];
+const DOT = 0x2e;
+
+/** Base64url characters plus ".": [A-Za-z0-9_.-]. */
+function isTokenChar(c: number): boolean {
+  return (c >= 0x61 && c <= 0x7a) || (c >= 0x41 && c <= 0x5a) || (c >= 0x30 && c <= 0x39) || c === 0x5f || c === 0x2d || c === DOT;
+}
+
+/** Index of the first "eyJ" inside text[from, to), or -1. Never looks past `to`. */
+function findEyJ(text: string, from: number, to: number): number {
+  for (let i = from; i + 3 <= to; i++) {
+    if (text.charCodeAt(i) === 0x65 && text.charCodeAt(i + 1) === 0x79 && text.charCodeAt(i + 2) === 0x4a) return i;
+  }
+  return -1;
+}
+
+/**
+ * Redacts JWT-shaped tokens: three consecutive dot-separated segments of
+ * [A-Za-z0-9_-], each at least 8 characters, the first counted from an "eyJ".
+ * No word boundary is needed, so a token glued to other text still matches
+ * (the text before its "eyJ" is kept), and a JWT whose "eyJ" sits inside the
+ * previous JWT's last segment extends that redaction instead of leaking its
+ * payload and signature.
+ *
+ * O(n): each maximal run of [A-Za-z0-9_.-] is scanned once to record its
+ * segment bounds, then each segment is searched for "eyJ" at most once, only
+ * within itself. The regex this replaces (eyJ[...]{8,}\.[...]{8,}\.[...]{8,})
+ * retried from every "eyJ" of a long run, which is quadratic on text a
+ * monitored host controls (item values, event names, alert messages).
+ */
+function redactJwts(text: string): string {
+  const out: string[] = [];
+  let copied = 0; // text[0, copied) is already in `out`
+  let i = 0;
+  while (i < text.length) {
+    if (!isTokenChar(text.charCodeAt(i))) {
+      i++;
+      continue;
+    }
+    const starts: number[] = [];
+    const ends: number[] = [];
+    let start = i;
+    for (; i < text.length && isTokenChar(text.charCodeAt(i)); i++) {
+      if (text.charCodeAt(i) === DOT) {
+        starts.push(start);
+        ends.push(i);
+        start = i + 1;
+      }
+    }
+    starts.push(start);
+    ends.push(i);
+    for (let k = 0; k + 2 < starts.length; k++) {
+      if (ends[k + 1] - starts[k + 1] < 8 || ends[k + 2] - starts[k + 2] < 8) continue;
+      const at = findEyJ(text, starts[k], ends[k]);
+      if (at < 0 || ends[k] - at < 11) continue;
+      if (at >= copied) out.push(text.slice(copied, at), REDACTED);
+      copied = ends[k + 2]; // when at < copied this extends the previous redaction
+    }
+  }
+  out.push(text.slice(copied));
+  return out.join('');
+}
+
+/**
+ * Linear-time patterns: each starts at a literal and its repeats are over
+ * disjoint character classes, so a failed attempt backtracks at most once
+ * over its own span.
+ */
+const TEXT_PATTERNS: RegExp[] = [/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, /"auth"\s*:\s*"[^"]*"/g];
 
 /** Pattern-based redaction plus exact removal of any secrets known for this request. */
 export function redactText(text: string, knownSecrets: readonly (string | undefined)[] = []): string {
@@ -69,13 +132,16 @@ export function redactText(text: string, knownSecrets: readonly (string | undefi
     if (s && s.length >= 4) out = out.split(s).join(REDACTED);
   }
   for (const pattern of TEXT_PATTERNS) out = out.replace(pattern, REDACTED);
-  return out;
+  return redactJwts(out);
 }
 
+/** Cuts at maxChars (never inside a surrogate pair) and says how much was dropped. */
 export function truncate(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
-  const omitted = text.length - maxChars;
-  return `${text.slice(0, maxChars)}\n\n[truncated: ${omitted} more characters omitted. Narrow the query with filters, output fields, limit, or a shorter time range.]`;
+  const lastCode = text.charCodeAt(maxChars - 1);
+  const cut = lastCode >= 0xd800 && lastCode <= 0xdbff ? maxChars - 1 : maxChars;
+  const omitted = text.length - cut;
+  return `${text.slice(0, cut)}\n\n[truncated: ${omitted} more characters omitted. Narrow the query with filters, output fields, limit, or a shorter time range.]`;
 }
 
 /** Serializes, redacts, then truncates. The single exit path for tool output. */
