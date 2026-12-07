@@ -106,4 +106,4 @@ Tests stub `fetch` and the DNS resolver. No test makes a network call.
 
 ## License
 
-MIT. This server calls the public Zabbix API. It does not embed or fork any AGPL-licensed Zabbix code.
+Apache-2.0. This server calls the public Zabbix API. It does not embed or fork any AGPL-licensed Zabbix code.
