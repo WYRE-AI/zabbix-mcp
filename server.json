@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.WYRE-AI/zabbix-mcp",
   "title": "Zabbix",
-  "description": "Read-only MCP server for the Zabbix JSON-RPC API: hosts, host groups, problems, events, triggers, maintenance, alerts, proxies, services and SLAs.",
+  "description": "Read-only MCP server for the Zabbix JSON-RPC API: hosts, problems, events, triggers, maintenance.",
   "repository": {
     "url": "https://github.com/WYRE-AI/zabbix-mcp",
     "source": "github"
