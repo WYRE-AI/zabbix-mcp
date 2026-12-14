@@ -29,6 +29,8 @@ Released versions are appended by semantic-release from Conventional Commits.
 
 ### Security
 
+
+- Bump vite to 7.3.8 (via lockfile refresh) to fix CVE-2026-140097 / GHSA-p4f5-76q4-ffq7 in the dev server (WYREAI-2194).
 - Only allowlisted read methods can be sent. There is no generic JSON-RPC passthrough, so `script.execute` and other write methods are unreachable.
 - `item.get`, `history.get`, and `hostinterface.get` are off unless `ZABBIX_ENABLE_SENSITIVE_TOOLS=1`, matching the official Zabbix MCP server's defaults.
 - The tenant base URL (`X-Zabbix-Base-Url`) is validated:
