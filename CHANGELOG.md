@@ -51,3 +51,8 @@ Released versions are appended by semantic-release from Conventional Commits.
   - 1 MiB request cap and bounded upstream bodies (4 MiB default).
 - The Docker image uses a digest-pinned base, `npm ci --ignore-scripts`, and a non-root user, with no secret build args.
 - CI uses `--ignore-scripts` and `persist-credentials: false`.
+
+### Changed
+
+- Release images are now signed with cosign keyless signing (Sigstore, GitHub OIDC), by digest. The release workflow pin moves to `WYRE-AI/reusable-workflows@4c8ca03`, and the caller grants `actions: read` where it was missing. See "Verifying the image" in the README.
+
